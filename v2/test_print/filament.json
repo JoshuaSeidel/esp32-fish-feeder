@@ -1,0 +1,157 @@
+{
+ "type": "filament",
+ "name": "PETG black 2C antistring 245",
+ "from": "system",
+ "instantiation": "true",
+ "cool_plate_temp": [
+  "70"
+ ],
+ "eng_plate_temp": [
+  "50"
+ ],
+ "hot_plate_temp": [
+  "70"
+ ],
+ "textured_plate_temp": [
+  "70"
+ ],
+ "cool_plate_temp_initial_layer": [
+  "70"
+ ],
+ "eng_plate_temp_initial_layer": [
+  "0"
+ ],
+ "hot_plate_temp_initial_layer": [
+  "70"
+ ],
+ "textured_plate_temp_initial_layer": [
+  "70"
+ ],
+ "overhang_fan_threshold": [
+  "25%"
+ ],
+ "overhang_fan_speed": [
+  "90"
+ ],
+ "slow_down_for_layer_cooling": [
+  "1"
+ ],
+ "close_fan_the_first_x_layers": [
+  "3"
+ ],
+ "filament_end_gcode": [
+  "; filament end gcode \n"
+ ],
+ "filament_flow_ratio": [
+  "0.95"
+ ],
+ "reduce_fan_stop_start_freq": [
+  "1"
+ ],
+ "fan_cooling_layer_time": [
+  "30"
+ ],
+ "filament_cost": [
+  "30"
+ ],
+ "filament_density": [
+  "1.27"
+ ],
+ "filament_deretraction_speed": [
+  "nil"
+ ],
+ "filament_diameter": [
+  "1.75"
+ ],
+ "filament_max_volumetric_speed": [
+  "18"
+ ],
+ "filament_minimal_purge_on_wipe_tower": [
+  "15"
+ ],
+ "filament_retraction_minimum_travel": [
+  "nil"
+ ],
+ "filament_retract_before_wipe": [
+  "nil"
+ ],
+ "filament_retract_when_changing_layer": [
+  "nil"
+ ],
+ "filament_retraction_length": [
+  "1.0"
+ ],
+ "filament_z_hop": [
+  "0.2"
+ ],
+ "filament_z_hop_types": [
+  "nil"
+ ],
+ "filament_retract_restart_extra": [
+  "nil"
+ ],
+ "filament_retraction_speed": [
+  "45"
+ ],
+ "filament_settings_id": [
+  "Creality Generic PETG @K2-all"
+ ],
+ "filament_soluble": [
+  "0"
+ ],
+ "filament_type": [
+  "PETG"
+ ],
+ "filament_vendor": [
+  "Generic"
+ ],
+ "filament_wipe": [
+  "1"
+ ],
+ "filament_wipe_distance": [
+  "nil"
+ ],
+ "bed_type": [
+  "Cool Plate"
+ ],
+ "nozzle_temperature_initial_layer": [
+  "250"
+ ],
+ "full_fan_speed_layer": [
+  "0"
+ ],
+ "fan_max_speed": [
+  "80"
+ ],
+ "fan_min_speed": [
+  "40"
+ ],
+ "slow_down_min_speed": [
+  "20"
+ ],
+ "slow_down_layer_time": [
+  "8"
+ ],
+ "filament_start_gcode": [
+  "; filament start gcode\n{if (position[2] > first_layer_height) }\nM104 S[nozzle_temperature]\n{else}\nM104 S[first_layer_temperature]\n{endif}\n\n{if(initial_extruder != current_extruder || position[2] > first_layer_height)}\n{if (position[2] +0.4  < printable_height) }\nG2 Z{position[2]  + 0.4} I0.86 J0.86 P1 F10000 ; spiral lift a little from second lift\nG1 X205 Y345 F20000\nG1 Z{position[2] } F1200\n{else}\nG1 X205 Y345 F20000\n{endif}\n{endif}\n"
+ ],
+ "nozzle_temperature": [
+  "245"
+ ],
+ "temperature_vitrification": [
+  "80"
+ ],
+ "nozzle_temperature_range_low": [
+  "220"
+ ],
+ "nozzle_temperature_range_high": [
+  "270"
+ ],
+ "filament_id": "GFG99",
+ "setting_id": "GFSG99_00",
+ "compatible_printers": [
+  "Creality K2 Plus 0.4 nozzle"
+ ],
+ "compatible_printers_condition": "",
+ "compatible_prints_condition": ""
+}

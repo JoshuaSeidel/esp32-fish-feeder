@@ -1,0 +1,456 @@
+# ESP32 fish feeder – ESPHome firmware (ESP32-C3 SuperMini, 28BYJ-48 + ULN2003, SG90 flap servo).
+#
+# Feeding cycle: open the moisture flap -> turn the auger (quarter-turn steps with a small
+# back-off to break up clumps) -> back the auger off 1/4 turn so no food sits at the outlet
+# -> let the pellets fall -> close the flap -> motor coils off.
+#
+# Schedules: 3 feeding times are stored ON THE FEEDER (they run even if Home Assistant or Wi-Fi
+# is down - the clock comes from SNTP and keeps running). Anything beyond 3 lives in Home
+# Assistant and calls the `feed` action (see ha-extra-feedings.yaml).
+#
+# Wiring (ESP32-C3 SuperMini):
+#   GPIO3..GPIO6 -> ULN2003 IN1..IN4      GPIO7 -> SG90 signal (orange)
+#   GPIO10       -> feed button (other leg to GND, internal pull-up)
+#   GPIO8        -> on-board LED (status)  5V/GND -> ULN2003 + SG90 (+470 uF across 5V/GND at the ESP32)
+
+substitutions:
+  name: fish-feeder
+  friendly_name: Fish Feeder
+  steps_per_rev: "4096"        # 28BYJ-48 in half-step mode
+  max_portions: "5"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  comment: Auger fish feeder with moisture flap
+  project:
+    name: joshuaseidel.esp32-fish-feeder
+    version: "2.0"
+  on_boot:
+    priority: -100
+    then:
+      - script.execute: flap_close
+
+dashboard_import:                        # lets the ESPHome dashboard adopt / update from GitHub
+  package_import_url: github://JoshuaSeidel/esp32-fish-feeder/firmware/fish-feeder.yaml@main
+  import_full_config: false
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret fish_feeder_api_key
+  actions:
+    - action: feed                         # Home Assistant: esphome.fish_feeder_feed
+      variables:
+        portions: float
+      then:
+        - script.execute:
+            id: feed
+            portions: !lambda 'return portions;'
+            source: "Home Assistant"
+
+ota:
+  - platform: esphome
+    encryption: {}                        # ESPHome 2026.11+: encrypted OTA, reuses the api encryption key (no OTA password)
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${friendly_name} Setup"
+    password: !secret fish_feeder_ap_password
+
+captive_portal:
+
+status_led:
+  pin:
+    number: GPIO8
+    inverted: true
+
+time:
+  - platform: sntp                         # independent of Home Assistant
+    id: sntp_time
+    timezone: !secret timezone
+
+# ---------------------------------------------------------------- hardware
+stepper:
+  - platform: uln2003
+    id: auger
+    pin_a: GPIO3
+    pin_b: GPIO4
+    pin_c: GPIO5
+    pin_d: GPIO6
+    step_mode: HALF_STEP
+    max_speed: 500 steps/s
+    acceleration: 1000
+    deceleration: 1000
+    sleep_when_done: true                  # coils off between feedings (no heat, no hum)
+
+output:
+  - platform: ledc
+    id: servo_pwm
+    pin: GPIO7
+    frequency: 50 Hz
+
+servo:
+  - id: flap
+    output: servo_pwm
+    transition_length: 300ms
+    auto_detach_time: 800ms                # servo unpowered once it has moved: no jitter, no buzz
+
+# ---------------------------------------------------------------- state
+globals:
+  - id: remaining_steps
+    type: int
+    initial_value: '0'
+  - id: chunk_steps
+    type: int
+    initial_value: '0'
+  - id: total_portions
+    type: float
+    restore_value: true
+    initial_value: '0'
+  - id: last_source
+    type: std::string
+    initial_value: '"none"'
+
+# ---------------------------------------------------------------- settings (Home Assistant config)
+number:
+  - platform: template
+    id: revs_per_portion
+    name: Auger turns per portion
+    icon: mdi:rotate-right
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: 0.5
+    min_value: 0.1
+    max_value: 5
+    step: 0.05
+  - platform: template
+    id: flap_open_level
+    name: Flap open position
+    icon: mdi:valve-open
+    entity_category: config
+    unit_of_measurement: "%"
+    optimistic: true
+    restore_value: true
+    initial_value: 60
+    min_value: -100
+    max_value: 100
+    step: 1
+  - platform: template
+    id: flap_closed_level
+    name: Flap closed position
+    icon: mdi:valve-closed
+    entity_category: config
+    unit_of_measurement: "%"
+    optimistic: true
+    restore_value: true
+    initial_value: -60
+    min_value: -100
+    max_value: 100
+    step: 1
+  - platform: template
+    id: feed_now_portions
+    name: Feed now portions
+    icon: mdi:fish
+    optimistic: true
+    restore_value: true
+    initial_value: 1
+    min_value: 0.5
+    max_value: ${max_portions}
+    step: 0.5
+  - platform: template
+    id: feed_1_portions
+    name: Feeding 1 portions
+    icon: mdi:fish
+    optimistic: true
+    restore_value: true
+    initial_value: 1
+    min_value: 0.5
+    max_value: ${max_portions}
+    step: 0.5
+  - platform: template
+    id: feed_2_portions
+    name: Feeding 2 portions
+    icon: mdi:fish
+    optimistic: true
+    restore_value: true
+    initial_value: 1
+    min_value: 0.5
+    max_value: ${max_portions}
+    step: 0.5
+  - platform: template
+    id: feed_3_portions
+    name: Feeding 3 portions
+    icon: mdi:fish
+    optimistic: true
+    restore_value: true
+    initial_value: 1
+    min_value: 0.5
+    max_value: ${max_portions}
+    step: 0.5
+
+switch:
+  - platform: template
+    id: feed_1_enabled
+    name: Feeding 1 enabled
+    icon: mdi:calendar-clock
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: feed_2_enabled
+    name: Feeding 2 enabled
+    icon: mdi:calendar-clock
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: template
+    id: feed_3_enabled
+    name: Feeding 3 enabled
+    icon: mdi:calendar-clock
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: template
+    id: reverse_auger
+    name: Reverse auger direction
+    icon: mdi:swap-horizontal
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
+# ---------------------------------------------------------------- the 3 onboard feeding times
+datetime:
+  - platform: template
+    id: feed_1_time
+    name: Feeding 1 time
+    type: time
+    optimistic: true
+    restore_value: true
+    initial_value: "08:00:00"
+    time_id: sntp_time
+    on_time:
+      - if:
+          condition:
+            switch.is_on: feed_1_enabled
+          then:
+            - script.execute:
+                id: feed
+                portions: !lambda 'return id(feed_1_portions).state;'
+                source: "Schedule 1"
+  - platform: template
+    id: feed_2_time
+    name: Feeding 2 time
+    type: time
+    optimistic: true
+    restore_value: true
+    initial_value: "13:00:00"
+    time_id: sntp_time
+    on_time:
+      - if:
+          condition:
+            switch.is_on: feed_2_enabled
+          then:
+            - script.execute:
+                id: feed
+                portions: !lambda 'return id(feed_2_portions).state;'
+                source: "Schedule 2"
+  - platform: template
+    id: feed_3_time
+    name: Feeding 3 time
+    type: time
+    optimistic: true
+    restore_value: true
+    initial_value: "18:00:00"
+    time_id: sntp_time
+    on_time:
+      - if:
+          condition:
+            switch.is_on: feed_3_enabled
+          then:
+            - script.execute:
+                id: feed
+                portions: !lambda 'return id(feed_3_portions).state;'
+                source: "Schedule 3"
+
+# ---------------------------------------------------------------- controls
+button:
+  - platform: template
+    name: Feed now
+    icon: mdi:fish
+    on_press:
+      - script.execute:
+          id: feed
+          portions: !lambda 'return id(feed_now_portions).state;'
+          source: "Feed now"
+  - platform: template
+    name: Flap test open
+    icon: mdi:valve-open
+    entity_category: config
+    on_press:
+      - servo.write:
+          id: flap
+          level: !lambda 'return id(flap_open_level).state / 100.0;'
+  - platform: template
+    name: Flap test close
+    icon: mdi:valve-closed
+    entity_category: config
+    on_press:
+      - script.execute: flap_close
+  - platform: template
+    name: Prime auger (1 turn, flap open)
+    icon: mdi:rotate-right
+    entity_category: config
+    on_press:
+      - script.execute:
+          id: feed
+          portions: !lambda 'return 1.0f / id(revs_per_portion).state;'
+          source: "Prime"
+  - platform: template
+    name: Reset portion counter
+    icon: mdi:counter
+    entity_category: config
+    on_press:
+      - lambda: |-
+          id(total_portions) = 0;
+          id(portions_dispensed).publish_state(0);
+  - platform: restart
+    name: Restart
+    entity_category: config
+
+binary_sensor:
+  - platform: gpio
+    id: feed_button
+    name: Feed button
+    pin:
+      number: GPIO10
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+    on_click:
+      min_length: 50ms
+      max_length: 1500ms
+      then:
+        - script.execute:
+            id: feed
+            portions: !lambda 'return id(feed_now_portions).state;'
+            source: "Button"
+  - platform: template
+    id: feeding
+    name: Feeding
+    icon: mdi:fish
+
+text_sensor:
+  - platform: template
+    id: last_fed
+    name: Last fed
+    icon: mdi:clock-check-outline
+  - platform: template
+    id: last_fed_source
+    name: Last fed by
+    icon: mdi:account-clock
+
+sensor:
+  - platform: template
+    id: portions_dispensed
+    name: Portions dispensed
+    icon: mdi:counter
+    state_class: total_increasing
+    accuracy_decimals: 1
+    lambda: 'return id(total_portions);'
+    update_interval: never
+  - platform: wifi_signal
+    name: Wi-Fi signal
+    entity_category: diagnostic
+    update_interval: 120s
+  - platform: uptime
+    name: Uptime
+    entity_category: diagnostic
+
+# ---------------------------------------------------------------- feeding logic
+script:
+  - id: flap_close
+    mode: restart
+    then:
+      - servo.write:
+          id: flap
+          level: !lambda 'return id(flap_closed_level).state / 100.0;'
+
+  - id: auger_move
+    mode: queued
+    parameters:
+      steps: int
+    then:
+      - stepper.report_position:
+          id: auger
+          position: 0
+      - stepper.set_target:
+          id: auger
+          target: !lambda 'return id(reverse_auger).state ? -steps : steps;'
+      - wait_until:
+          condition:
+            lambda: 'return id(auger).has_reached_target();'
+          timeout: 15s
+
+  - id: feed
+    mode: single                            # a second request while feeding is ignored
+    parameters:
+      portions: float
+      source: string
+    then:
+      - lambda: |-
+          float p = portions;
+          if (p < 0.1f) p = 0.1f;
+          if (p > ${max_portions}) p = ${max_portions};
+          id(remaining_steps) = (int) (p * id(revs_per_portion).state * ${steps_per_rev});
+          id(last_source) = source;
+          id(feeding).publish_state(true);
+          ESP_LOGI("feeder", "Feeding %.1f portion(s) (%d steps) - %s", p, id(remaining_steps), source.c_str());
+      - servo.write:
+          id: flap
+          level: !lambda 'return id(flap_open_level).state / 100.0;'
+      - delay: 400ms
+      # turn in quarter-turn chunks; each chunk runs 1/16 turn further, then backs 1/16 off (breaks up clumps)
+      - while:
+          condition:
+            lambda: 'return id(remaining_steps) > 0;'
+          then:
+            - lambda: |-
+                id(chunk_steps) = std::min(id(remaining_steps), ${steps_per_rev} / 4);
+                id(remaining_steps) -= id(chunk_steps);
+            - script.execute:
+                id: auger_move
+                steps: !lambda 'return id(chunk_steps) + ${steps_per_rev} / 16;'
+            - script.wait: auger_move
+            - script.execute:
+                id: auger_move
+                steps: !lambda 'return -(${steps_per_rev} / 16);'
+            - script.wait: auger_move
+      # back off a quarter turn so nothing waits at the outlet between feedings
+      - script.execute:
+          id: auger_move
+          steps: !lambda 'return -(${steps_per_rev} / 4);'
+      - script.wait: auger_move
+      - delay: 1500ms                       # let the last pellets fall through the spout
+      - script.execute: flap_close
+      - delay: 800ms
+      - lambda: |-
+          float p = portions;
+          if (p < 0.1f) p = 0.1f;
+          if (p > ${max_portions}) p = ${max_portions};
+          id(total_portions) += p;
+          id(portions_dispensed).publish_state(id(total_portions));
+          auto now = id(sntp_time).now();
+          id(last_fed).publish_state(now.is_valid() ? now.strftime("%Y-%m-%d %H:%M") : std::string("time not set"));
+          id(last_fed_source).publish_state(id(last_source));
+          id(feeding).publish_state(false);

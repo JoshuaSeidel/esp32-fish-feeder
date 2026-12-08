@@ -1,0 +1,14 @@
+# Home Assistant automation for feedings beyond the 3 stored on the feeder.
+# Paste into Settings -> Automations -> (new) -> Edit in YAML, then adjust the time and portions.
+# The action name comes from the device name "fish-feeder": esphome.fish_feeder_feed
+alias: Fish feeder - extra evening feeding
+description: Extra feeding run by Home Assistant (the feeder's own 3 schedules keep working without HA)
+triggers:
+  - trigger: time
+    at: "21:00:00"
+conditions: []
+actions:
+  - action: esphome.fish_feeder_feed
+    data:
+      portions: 1
+mode: single

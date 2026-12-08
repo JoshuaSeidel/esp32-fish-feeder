@@ -1,0 +1,14 @@
+# Fish feeder - ESPHome device file that pulls its whole config from GitHub.
+# Put ONLY this file in your ESPHome config folder (next to secrets.yaml). ESPHome fetches
+# firmware/fish-feeder.yaml from the repo on every build (refreshed daily), so pushing to main
+# and hitting Install updates the feeder. !secret values still come from your local secrets.yaml.
+packages:
+  fish_feeder:
+    url: https://github.com/JoshuaSeidel/esp32-fish-feeder
+    ref: main
+    files: [firmware/fish-feeder.yaml]
+    refresh: 1d
+
+# Optional per-device overrides go here, e.g.:
+# substitutions:
+#   friendly_name: Fish Feeder 75g

@@ -1,0 +1,15 @@
+part            profile    layer  walls infill(gyroid) supports
+core            core       0.20   3     15%            none
+dispense_body   body       0.16   3     15%            tree, build plate only
+jar_adapter     vis        0.16   4     20%            none
+motor_cap       vis_sup    0.16   4     20%            tree, build plate only
+head_cap        vis_sup    0.16   4     20%            tree, build plate only
+thumbscrew      vis        0.16   4     20%            none
+mount_base      load_sup   0.20   5     30%            tree (under the inner leg)
+carriage_post   load       0.20   5     30%            none
+auger           small      0.16   3     20%            none
+sleeve          small      0.16   3     20%            none
+flap            small      0.16   3     20%            none
+lid_tip         small      0.16   3     20%            none
+bay_cover       small      0.16   3     20%            none
+button_cap      small      0.16   3     20%            none

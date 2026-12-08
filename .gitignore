@@ -1,0 +1,13 @@
+# generated / large build output
+*.gcode
+*.log
+.DS_Store
+__pycache__/
+v2/asm/
+v2/checks/
+v2/logs/
+v2/test_print/oc*/
+v2/test_print/**/oc*/
+v2/test_print/p[0-9]*/
+v2/test_print/*.stl
+parts/plates/build/
